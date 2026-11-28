@@ -61,7 +61,6 @@ end
 
 local function events(self, timeout, manager)
     local server, channel, mcha
-	print(timeout)
     local event = self.host:service(timeout)
     if not event then
         return true
