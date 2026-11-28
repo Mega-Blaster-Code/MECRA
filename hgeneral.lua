@@ -4,8 +4,6 @@
 
 local mecra = require("mecra")
 
-local enet = require("enet")
-
 local config = mecra.config
 
 local _M = {}

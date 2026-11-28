@@ -8,8 +8,6 @@ local mecra = require("mecra")
 local config = mecra.config
 local hgeneral = mecra.hgeneral
 
-local enet = require("enet")
-
 local _M = {}
 
 local connection = {}

@@ -61,7 +61,7 @@ function _M.new(ip, port, name, password)
     end
 
     self.manager.callbacks.disconnect = function(self, client)
-        print("server: connect", client)
+        print("server: disconnect", client)
     end
 
     self:setChannels()
