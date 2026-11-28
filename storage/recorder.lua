@@ -10,10 +10,13 @@ if an edit is played but the storage don't have the data it will stop and won't 
 
 ]] local _M = {}
 
+local function f()
+
+end
+
 local love = love or {}
-local data = love.data or {}
-local compress = love.data.compress
-local decompress = love.data.decompress
+local compress = (love.data or {}).compress
+local decompress = (love.data or {}).decompress
 
 local function compress(data)
     if not compress then
