@@ -39,7 +39,12 @@ local function receive(self, manager, server, rawdata, channel)
     local mcha = mchannel.getMchaByIndex(self, channel)
 
     local info, err = serialize.unserialize(mcha, rawdata)
+
     if err then
+        print("error unserialize", err)
+        for i = 1, #rawdata do
+            io.stdout:write(rawdata:byte(i,i) .. " ")
+        end
         return false, err
     end
 
@@ -47,21 +52,20 @@ local function receive(self, manager, server, rawdata, channel)
 
 	local sucess, err = router.dispatch(self, _type, server, data)
 	if not sucess then
+        print("error dispatch", sucess, err)
+
 		return false, err
 	end
 
     return true, nil
 end
 
-function _M.service(self, manager)
-    local timeout = config.get("timeout_service")
-
-    while true do
-        local server, channel, mcha
+local function events(self, timeout, manager)
+    local server, channel, mcha
 
         local event = self.host:service(timeout)
         if not event then
-            break
+            return
         end
 
         local _type, peer, rawdata, channel = event.type, event.peer, event.data, event.channel
@@ -71,17 +75,17 @@ function _M.service(self, manager)
             if not sucess then
                 manager:error(err, mecra.errorLevels.error)
             end
-            goto continue_service
+            return
         end
 
-		server = self.server
+        server = self.server
 
         if _type == "disconnect" then
             local sucess, err = disconnect(self, manager, server, rawdata)
             if not sucess then
                 manager:error(err, mecra.errorLevels.error)
             end
-            goto continue_service
+            return
         end
 
         if _type == "receive" then
@@ -89,10 +93,17 @@ function _M.service(self, manager)
             if not sucess then
                 manager:error(err, mecra.errorLevels.error)
             end
-            goto continue_service
+            return
         end
 
-        ::continue_service::
+        return
+end
+
+function _M.service(self, manager)
+    local timeout = config.get("timeout_service")
+
+    while true do
+        events(self, timeout, manager)
     end
 end
 

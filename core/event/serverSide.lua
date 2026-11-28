@@ -62,16 +62,12 @@ local function receive(self, manager, client, rawdata, channel)
     return true, nil
 end
 
-function _M.service(self, manager)
-
-    local timeout = config.get("timeout_service")
-
-    while true do
-        local client, channel, mcha
+local function events(self, timeout, manager)
+    local client, channel, mcha
 
         local event = self.host:service(timeout)
         if not event then
-            break
+            return
         end
 
         local _type, peer, rawdata, channel = event.type, event.peer, event.data, event.channel
@@ -81,7 +77,7 @@ function _M.service(self, manager)
             if not sucess then
                 manager:error(err, mecra.errorLevels.error)
             end
-            goto continue_service
+            return
         end
 
         client = self:getClientByIndex(peer:index())
@@ -91,7 +87,7 @@ function _M.service(self, manager)
             if not sucess then
                 manager:error(err, mecra.errorLevels.error)
             end
-            goto continue_service
+            return
         end
 
         if _type == "receive" then
@@ -99,10 +95,18 @@ function _M.service(self, manager)
             if not sucess then
                 manager:error(err, mecra.errorLevels.error)
             end
-            goto continue_service
+            return
         end
 
-        ::continue_service::
+        return
+end
+
+function _M.service(self, manager)
+
+    local timeout = config.get("timeout_service")
+
+    while true do
+        events(self, timeout, manager)
     end
 end
 
