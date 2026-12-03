@@ -4,6 +4,8 @@
 
 local mecra = require("mecra")
 
+local errorHandler = mecra.errorHandler
+
 local config = mecra.config
 
 local hgeneral = mecra.hgeneral
@@ -45,7 +47,10 @@ function _M.new(ip, port, name)
 
     -- server storage config
     self.serverConfig = {}
-    self.storage = storage.new()
+    self.publicStorage = storage.new() -- server and client
+	self.privateStorage = storage.new() -- client only
+
+	self.tryConnect = false
 
     self.server = {
         connected = false
@@ -67,12 +72,14 @@ function _M.new(ip, port, name)
 end
 
 function client:connect(ip, port)
+	self._disconnectCode = nil
     henet.setClientConnect(self, ip or self.ip, port or self.port)
     self.host:connect(self.address, self.channel_count)
+	self.tryConnect = true
 end
 
--- defines the callback for router types
--- the server will receive the type and the data from the client
+-- defines the callback for router ids
+-- the server will receive the id and the data from the client
 -- it will then look for it within the standard payloadTypes
 -- if nothing is found, it will search within the dynamic payloadTypes
 -- opts:
@@ -94,12 +101,22 @@ end
 
 -- opts:
 -- {chat = {callback = ..., channel = 0}}
-function client:getRouterConfig(opts)
-    -- TODO: e
+function client:getRouterConfig()
+	local conf = {}
+	for _id, info in pairs(self.dynamicRouters) do
+		conf[info.name] = {
+			id = _id,
+			channel = info.channel,
+		}
+	end
+    return conf
 end
 
 function client:getRouterId(name)
-    return (router.getRouterInfoByName(self, name) or {}).type
+	if not router.routerExist(self, name) then
+		return nil
+	end
+    return router.getRouterInfo(self, name).id
 end
 
 -- affter connect
@@ -117,23 +134,49 @@ function client:setServer(peer)
     }
 end
 
-function client:setStorageConfig()
-    self.storage = storage.new()
-    for key, opts in pairs(self.serverConfig) do
-        self.storage:store(key, opts.value, opts)
+function client:setStorageConfig(opts)
+    self.privateStorage = storage.new()
+    for key, opts in pairs(opts) do
+        self.privateStorage:store(key, opts.value, opts)
     end
 end
 
+function client:_setPublicStorageConfig(opts)
+    self.publicStorage = storage.new()
+    for key, opts in pairs(opts) do
+        self.publicStorage:store(key, opts.value, opts)
+    end
+end
+
+function client:requestStorageChanges()
+	local id = self:getRouterId("storage")
+	self:_send(id, {
+		changes = true,
+	})
+end
+
+function client:requestStorageSnapshot()
+	local id = self:getRouterId("storage")
+	self:_send(id, {
+		snapshot = true,
+	})
+end
+
 -- internal use only
-function client:_send(_type, data)
-    if not self.server.connected then
+function client:_send(_id, data)
+    if not self.server.connected or not self.tryConnect then
         return false, "not connected"
     end
-    local payloadInfo = router.getRouterInfoByType(self, _type)
 
-    local mcha = mchannel.getMchaByIndex(self, payloadInfo.channel)
+	if not router.routerExist(self, _id) then
+		return false, "Router does not exist or was not set by server"
+	end
 
-    local rawdata, err = serialize.serialize(mcha, _type, data)
+    local payloadInfo = router.getRouterInfo(self, _id)
+
+    local mcha = mchannel.getMcha(self, payloadInfo.channel)
+
+    local rawdata, err = serialize.serialize(mcha, _id, data)
     if err then
         return false, err
     end
@@ -142,21 +185,42 @@ function client:_send(_type, data)
 end
 
 -- external use only
-function client:send(_type, data)
-    if not self.server.connected then
+function client:send(_id, data)
+    if not self.server.connected or not self.tryConnect then
         return false, "not connected"
     end
 
-    if _type < 4 then
-        return false, "restricted router type " .. tostring(_type)
+    if _id < 4 then
+        return false, "restricted router id " .. tostring(_id)
     end
 
-    local sucess, result = self:_send(_type, data)
+    local sucess, result = self:_send(_id, data)
 
     return sucess, result
 end
 
+-- client is ready after handshake with server
+function client:ready()
+	if not self.host then
+        return false
+    end
+	if not self.server.connected then
+        return false
+    end
+
+	if not self.server._handshake then
+        return false
+    end
+
+	if not self.tryConnect then
+        return false
+    end
+
+	return true
+end
+
 function client:update(dt)
+	
     if not self.host then
         return
     end
@@ -174,16 +238,18 @@ function client:update(dt)
     end
     if self.manager:hadError() then
         while self.manager:hadError() do
-            print("ERROR SERVICE", inspect(self.manager:popError()))
+            print("ERROR SERVICE", self.manager:popError().msg)
         end
     end
 end
 
-function client:close()
+function client:close(errx)
     if not self.server.connected then
         return
     end
-    self.server.connection:close()
+	errx = errx or errorHandler.new("CLIENT")
+	self._disconnectCode = errx.code
+    self.server.connection:close(errx.code)
 end
 
 return _M

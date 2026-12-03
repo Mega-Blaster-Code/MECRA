@@ -1,5 +1,4 @@
---TRANSPORT
--- channel.lua
+
 -- by: MB 2025
 --[[
 channel
@@ -48,13 +47,24 @@ function _M.setChannels(soc, opts) -- soc(server or client)
     return true, nil
 end
 
-function _M.getMchaByIndex(soc, i)
-    return soc.mcha.indexToMcha[i]
+function _M.getMcha(soc, i_name)
+	if type(i_name) == "string" then
+		local index = soc.mcha.nameToIndex[i_name]
+		if not index then
+			return nil
+		end
+    	return soc.mcha.indexToMcha[index]
+	end
+
+	if type(i_name) == "number" then
+		return soc.mcha.indexToMcha[i_name]
+	end
+
+	return nil
 end
 
-function _M.getMchaByName(soc, name)
-    local index = soc.mcha.nameToIndex[name]
-    return _M.getMchaByIndex(soc, index)
+function _M.channelExist(soc, i_name)
+	return _M.getMcha(soc, i_name) ~= nil
 end
 
 return _M

@@ -20,7 +20,11 @@ function _M.new(soc)
     selfa.queue = {}
 
     function soc:attach(name, func)
-        selfa.att[name] = func
+        if not selfa.att[name] then
+            selfa.att[name] = {}
+        end
+        local t = selfa.att[name]
+        t[#t + 1] = func
     end
 
     function soc:_pushCall(name, ...)
@@ -36,13 +40,15 @@ function _M.new(soc)
 
     function soc:_popCall()
         local info = selfa.queue[#selfa.queue]
-		selfa.queue[#selfa.queue] = nil
-        local func = selfa.att[info.name]
+        selfa.queue[#selfa.queue] = nil
+        local funcs = selfa.att[info.name]
         local args = info.args
-        local nfunc = func or f
-        nfunc(unpack(args))
-        if not func then
-            return false, "Attempt to call [" .. tostring(info.name) .. "] a empty callback"
+        for i, func in ipairs(funcs) do
+            local nfunc = func or f
+            nfunc(unpack(args))
+            if not func then
+                return false, "Attempt to call [" .. tostring(info.name) .. "] a empty callback"
+            end
         end
         return true, nil
     end

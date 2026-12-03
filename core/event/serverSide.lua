@@ -18,12 +18,14 @@ local router = mecra.core.transport.router
 local function connect(self, manager, peer, rawdata)
     local client = self:newClient(peer)
 
-    local payloadPackage = self:packRouter()
+    local routerPackage = self:packRouter()
     local channelPackage = self:packChannel()
+	local storagePackage = self:packStorage()
 
-    self:_send(client, mecra.payloadTypes.handshake, {
-        payloadConfig = payloadPackage,
-        channelConfig = channelPackage
+    self:_send(client, mecra.payloadIds.handshake, {
+        routerConfig = routerPackage,
+        channelConfig = channelPackage,
+		storageConfig = storagePackage,
     })
 
     manager:call("connect", self, client)
@@ -32,7 +34,10 @@ local function connect(self, manager, peer, rawdata)
 end
 
 local function disconnect(self, manager, client, rawdata)
-    manager:call("disconnect", self, client)
+	local code = client._disconnectCode or rawdata
+    manager:call("disconnect", self, client, code)
+
+	self:_pushCall("onPlayerLeave", client, code)
 
     self.connectionCount = self.connectionCount - 1
     local index = client.connection:index()
@@ -45,15 +50,21 @@ local function disconnect(self, manager, client, rawdata)
 end
 
 local function receive(self, manager, client, rawdata, channel)
-    local mcha = mchannel.getMchaByIndex(self, channel)
+	if not mchannel.channelExist(self, channel) then
+		local err = "Channel [" .. tostring(channel) .. "] don't exist or not registred"
+		self:_pushCall("errorOnReceive", server, err)
+		return false, err
+	end
+
+    local mcha = mchannel.getMcha(self, channel)
 
     local info, err = serialize.unserialize(mcha, rawdata)
     if err then
         return false, err
     end
 
-    local _type, data = info.type, info.data
-    local sucess, err = router.dispatch(self, _type, client, data)
+    local _id, data = info.id, info.data
+    local sucess, err = router.dispatch(self, _id, client, data)
     if not sucess then
         return false, err
     end

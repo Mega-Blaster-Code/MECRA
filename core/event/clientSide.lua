@@ -25,7 +25,10 @@ local function connect(self, manager, peer, rawdata)
 end
 
 local function disconnect(self, manager, server, rawdata)
-    manager:call("disconnect", self, server)
+	local code = self._disconnectCode or rawdata
+    manager:call("disconnect", self, server, code)
+
+	self:_pushCall("onPlayerLeave", server, code)
 
     self.server = {
         connected = false
@@ -35,7 +38,13 @@ local function disconnect(self, manager, server, rawdata)
 end
 
 local function receive(self, manager, server, rawdata, channel)
-    local mcha = mchannel.getMchaByIndex(self, channel)
+	if not mchannel.channelExist(self, channel) then
+		local err = "Channel [" .. tostring(channel) .. "] don't exist or not registred"
+		self:_pushCall("errorOnReceive", server, err)
+		return false, err
+	end
+
+    local mcha = mchannel.getMcha(self, channel)
 
     local info, err = serialize.unserialize(mcha, rawdata)
 
@@ -47,9 +56,9 @@ local function receive(self, manager, server, rawdata, channel)
         return false, err
     end
 
-    local _type, data = info.type, info.data
+    local _id, data = info.id, info.data
 
-    local sucess, err = router.dispatch(self, _type, server, data)
+    local sucess, err = router.dispatch(self, _id, server, data)
     if not sucess then
         print("error dispatch", sucess, err)
 
@@ -98,6 +107,10 @@ local function events(self, timeout, manager)
 end
 
 function _M.service(self, manager)
+	if not self.tryConnect then
+        return false
+    end
+
     local timeout = config.get("timeout_service")
 
     while true do
@@ -105,6 +118,7 @@ function _M.service(self, manager)
 			break
 		end
     end
+	return true, nil
 end
 
 return _M

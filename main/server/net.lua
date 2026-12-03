@@ -1,8 +1,9 @@
 -- SERVER
 -- net.lua
 -- by: MB 2026
-
 local mecra = require("mecra")
+
+local errorHandler = mecra.errorHandler
 
 local config = mecra.config
 
@@ -46,18 +47,18 @@ function _M.new(ip, port, name, password)
 
     -- default config of each client
     self.clientStorage = {
-		storage = {},
-		record = false,
-	}
+        storage = {},
+        record = false
+    }
 
     self.clientsByIndex = {}
-	self.clientsById = {}
+    self.clientsById = {}
 
     self.globalStorage = storage.new()
 
     self.manager = manager.new(self)
     self.manager.callbacks.connect = function(self, client)
-		print("server: connect", client)
+        print("server: connect", client)
     end
 
     self.manager.callbacks.disconnect = function(self, client)
@@ -75,7 +76,7 @@ end
 
 -- set the default local storage for each client
 function server:setClientStorage(opts, record)
-	self.clientStorage.record = record
+    self.clientStorage.record = record
     for name, storOpts in pairs(opts) do
         self.clientStorage.storage[name] = storOpts
     end
@@ -92,8 +93,8 @@ function server:setChannels(opts)
     return mchannel.setChannels(self, opts)
 end
 
--- defines the callback for router types
--- the server will receive the type and the data from the client
+-- defines the callback for router ids
+-- the server will receive the id and the data from the client
 -- it will then look for it within the standard payloadTypes
 -- if nothing is found, it will search within the dynamic payloadTypes
 -- opts:
@@ -102,24 +103,27 @@ end
 function server:setRouterConfig(opts)
     for name, conf in pairs(opts) do
         if conf.channel == 0 then
-            return false, "Router type can't use channel 0"
+            return false, "Router id can't use channel 0"
         end
     end
     return router.setRouterConfig(self, opts)
 end
 
 function server:getRouterId(name)
-    return (router.getRouterInfoByName(self, name) or {}).type
+    if not router.routerExist(self, name) then
+        return nil
+    end
+    return router.getRouterInfo(self, name).id
 end
 
--- returns a table with the types of router and what channels they use.
--- this is used to send the router types to the client.
+-- returns a table with the ids of router and what channels they use.
+-- this is used to send the router ids to the client.
 function server:packRouter()
     local result = {}
     for k, v in pairs(self.dynamicRouters) do
         result[v.name] = {
             channel = v.channel,
-            type = v.type
+            id = v.id
         }
     end
     return result
@@ -138,8 +142,33 @@ function server:packChannel()
     return result
 end
 
+function server:packStorage()
+    local data = self.clientStorage.storage
+
+    local result = {}
+
+    print(inspect(data))
+    for field, info in pairs(data) do
+        local public = info.public
+        if public then
+            local _type = info.type
+            local value = info.value
+            local read_only = info.read_only or false
+            local default_value = info.default_value or value
+            result[field] = {
+                name = field,
+                type = _type,
+                value = value,
+                read_only = read_only,
+                default_value = default_value
+            }
+        end
+    end
+    return result
+end
+
 function server:newClient(peer)
-	local conn = connection.new(peer)
+    local conn = connection.new(peer)
     local ip, port, _ = conn:getIpPort()
 
     local client = {
@@ -148,7 +177,8 @@ function server:newClient(peer)
         state = conn:getState(),
         address = conn:getAddress(),
         ip = ip,
-        port = port
+        port = port,
+        storagePointer = 0
     }
 
     -- sets up the client local storage
@@ -159,7 +189,7 @@ function server:newClient(peer)
 
     self.connectionCount = self.connectionCount + 1
     self.clientsByIndex[client.connection:index()] = client
-	self.clientsById[client.connection:id()] = client
+    self.clientsById[client.connection:id()] = client
 
     return client
 end
@@ -173,12 +203,12 @@ function server:getClientByConnectionId(id)
 end
 
 -- internal use only
-function server:_send(client, _type, data)
-    local payloadInfo = router.getRouterInfoByType(self, _type)
+function server:_send(client, _id, data)
+    local payloadInfo = router.getRouterInfo(self, _id)
 
-    local mcha = mchannel.getMchaByIndex(self, payloadInfo.channel)
+    local mcha = mchannel.getMcha(self, payloadInfo.channel)
 
-    local rawdata, err = serialize.serialize(mcha, _type, data)
+    local rawdata, err = serialize.serialize(mcha, _id, data)
     if err then
         return false, err
     end
@@ -187,12 +217,12 @@ function server:_send(client, _type, data)
 end
 
 -- external use only
-function server:send(client, _type, data)
-    if _type < 4 then
-        return false, "restricted router type " .. tostring(_type)
+function server:send(client, _id, data)
+    if _id < 4 then
+        return false, "restricted router id " .. tostring(_id)
     end
 
-    local sucess, result = self:_send(client, _type, data)
+    local sucess, result = self:_send(client, _id, data)
 
     return sucess, result
 end
@@ -202,11 +232,11 @@ function server:update(dt)
         return
     end
 
-	for k, client in pairs(self.clientsByIndex) do
-		local conn = client.connection
-		client.ping = conn:getPing()
-		client.state = conn:getState()
-	end
+    for k, client in pairs(self.clientsByIndex) do
+        local conn = client.connection
+        client.ping = conn:getPing()
+        client.state = conn:getState()
+    end
 
     local sucess, err = self.manager:service()
     if err then
@@ -219,8 +249,10 @@ function server:update(dt)
     end
 end
 
-function server:close(client)
-	client.connection:close()
+function server:close(client, errx)
+    errx = errx or errorHandler.new("SERVER")
+    client._disconnectCode = errx.code
+    client.connection:close(errx.code)
 end
 
 return _M

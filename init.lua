@@ -1,17 +1,15 @@
 -- Modular Enet Comunication and Replication Architecture
 -- MECRA
-
 -- MECRA
 -- init.lua
 -- by: MB 2026
-
 math.randomseed(os.time())
 
 local path = ...
 
 local _M = {
-	_VERSION = "0.5",
-	_LICENSE = require(path .. ".license")
+    _VERSION = "0.5",
+    _LICENSE = require(path .. ".license")
 }
 
 _G.package.loaded[path] = _M
@@ -26,14 +24,17 @@ _M.errorLevels = {
     error = 2
 }
 
-_M.payloadTypes = {
+_M.payloadIds = {
     handshake = 0,
-    rawdata = 1
+    rawdata = 1,
+
+    storage = 2
 }
 
 _M._cur_path = path .. ""
 _M.config = require(path .. ".config")
 _M.hgeneral = require(path .. ".hgeneral")
+_M.errorHandler = require(path .. ".errorHandler")
 
 -- === CORE
 _M._cur_path = path .. ".core"
@@ -72,14 +73,13 @@ _M._cur_path = path .. ".core.event"
 
 _M.core.event.manager = require(_M._cur_path .. ".manager")
 
-
 -- === storage
 _M._cur_path = path .. ".storage"
 
 _M.storage = {}
 _M.storage.recorder = require(_M._cur_path .. ".recorder")
 _M.storage.storage = require(_M._cur_path .. ".storage")
---_M.storage.snapshot = require(_M._cur_path .. ".snapshot")
+-- _M.storage.snapshot = require(_M._cur_path .. ".snapshot")
 
 -- === replication
 _M._cur_path = path .. ".replication"
@@ -87,13 +87,13 @@ _M._cur_path = path .. ".replication"
 -- === services
 _M._cur_path = path .. ".services"
 
---_M.services = {}
---_M.services.chat = require(_M._cur_path .. ".chat")
---_M.services.teams = require(_M._cur_path .. ".teams")
---_M.services.votekick = require(_M._cur_path .. ".votekick")
---_M.services.commands = require(_M._cur_path .. ".commands")
---_M.services.scoreboard = require(_M._cur_path .. ".scoreboard")
---_M.services.chat = require(_M._cur_path .. ".storage")
+-- _M.services = {}
+-- _M.services.chat = require(_M._cur_path .. ".chat")
+-- _M.services.teams = require(_M._cur_path .. ".teams")
+-- _M.services.votekick = require(_M._cur_path .. ".votekick")
+-- _M.services.commands = require(_M._cur_path .. ".commands")
+-- _M.services.scoreboard = require(_M._cur_path .. ".scoreboard")
+-- _M.services.chat = require(_M._cur_path .. ".storage")
 
 -- === main
 _M._cur_path = path .. ".main"

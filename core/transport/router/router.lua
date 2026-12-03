@@ -1,7 +1,6 @@
 -- ROUTER
 -- router.lua
 -- by: MB 2026
-
 local _M = {}
 
 _G.package.loaded[...] = _M
@@ -10,7 +9,7 @@ local mecra = require("mecra")
 
 local path = mecra._cur_path
 
-local defaults = {"handshake"}
+local defaults = {"handshake", "storage"}
 
 local defaultRouterTypes = {}
 
@@ -18,12 +17,23 @@ for i, name in ipairs(defaults) do
     defaultRouterTypes[name] = {
         callback = require(path .. ".actions." .. name),
         name = name,
-        type = i - 1
+        id = i - 1
     }
 end
 
 local function f(soc, from, data)
     print("CALLBACK NOT SET", inspect(data))
+end
+
+function _M.register(soc, id, name, channel, callback, dynamic)
+    dynamic = dynamic or soc.dynamicRouters
+    dynamic[id] = {
+        name = name,
+        callback = callback,
+        channel = 0,
+        id = id
+    }
+    return dynamic
 end
 
 function _M.setRouterConfig(soc, opts)
@@ -34,11 +44,11 @@ function _M.setRouterConfig(soc, opts)
     local defaultConfig = soc.defaultConfig or {}
 
     for name, config in pairs(defaults) do
-        dynamicRouters[config.type] = {
+        dynamicRouters[config.id] = {
             name = name,
             callback = config.callback,
             channel = 0,
-            type = config.type
+            id = config.id
         }
     end
 
@@ -60,9 +70,9 @@ function _M.setRouterConfig(soc, opts)
         local info = opts[name]
         local payloadConfig = defaultConfig[name] or {}
 
-        local payloadType = info.type or nextType
+        local payloadType = info.id or nextType
 
-        if not info.type then
+        if not info.id then
             nextType = nextType + 1
         end
 
@@ -70,7 +80,7 @@ function _M.setRouterConfig(soc, opts)
             name = name,
             callback = info.callback or payloadConfig.callback or f,
             channel = info.channel or 0,
-            type = payloadType
+            id = payloadType
         }
     end
 
@@ -79,26 +89,35 @@ function _M.setRouterConfig(soc, opts)
     return true
 end
 
-function _M.getRouterInfoByType(soc, _type)
-    local pay = soc.dynamicRouters[_type]
-    return pay
-end
-
-function _M.getRouterInfoByName(soc, name)
-    for _type, info in pairs(soc.dynamicRouters) do
-        if info.name == name then
-            return info
+function _M.getRouterInfo(soc, _id_name)
+    if type(_id_name) == "string" then -- name
+        for _id, info in pairs(soc.dynamicRouters) do
+            if info.name == _id_name then
+                return info
+            end
         end
+        return nil
     end
+
+    if type(_id_name) == "number" then -- id
+        local pay = soc.dynamicRouters[_id_name]
+        return pay
+    end
+
     return nil
 end
 
-function _M.dispatch(soc, _type, ...)
-	local payloadInfo = _M.getRouterInfoByType(soc, _type)
-	if not payloadInfo then
-		return false, "router"
-	end
-	return payloadInfo.callback(soc, ...)
+function _M.routerExist(soc, _id_name)
+    local info = _M.getRouterInfo(soc, _id_name)
+    return info ~= nil
+end
+
+function _M.dispatch(soc, _id, ...)
+    local payloadInfo = _M.getRouterInfo(soc, _id)
+    if not payloadInfo then
+        return false, "router"
+    end
+    return payloadInfo.callback(soc, ...)
 end
 
 return _M

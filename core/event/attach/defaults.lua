@@ -1,6 +1,6 @@
 local _M = {}
 
-function _M.callDefaults(soc)
+function _M.callDefault(soc, name)
 	
 end
 

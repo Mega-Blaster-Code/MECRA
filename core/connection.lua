@@ -62,11 +62,11 @@ function connection:send(msg, mcha)
     return result == 0, result
 end
 
-function connection:close(when)
+function connection:close(code, when)
     if when == "now" then
-        self.peer:disconnect_now(0)
+        self.peer:disconnect_now(code or 0)
     else
-        self.peer:disconnect(0)
+        self.peer:disconnect(code or 0)
     end
 end
 
