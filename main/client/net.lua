@@ -62,7 +62,7 @@ function _M.new(ip, port, name)
     end
 
     self.manager.callbacks.disconnect = function(self, server)
-        print("client: disconnet", inspect(server))
+        print("client: disconnet", server)
     end
 
     mchannel.setChannels(self)
@@ -74,6 +74,7 @@ end
 function client:connect(ip, port)
 	self._disconnectCode = nil
     henet.setClientConnect(self, ip or self.ip, port or self.port)
+	print("ADDRESS", self.address)
     self.host:connect(self.address, self.channel_count)
 	self.tryConnect = true
 end

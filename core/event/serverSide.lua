@@ -18,6 +18,10 @@ local router = mecra.core.transport.router
 local function connect(self, manager, peer, rawdata)
     local client = self:newClient(peer)
 
+	if not client then
+		return true, nil
+	end
+
     local routerPackage = self:packRouter()
     local channelPackage = self:packChannel()
 	local storagePackage = self:packStorage()

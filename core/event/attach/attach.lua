@@ -20,6 +20,9 @@ function _M.new(soc)
     selfa.queue = {}
 
     function soc:attach(name, func)
+		if not func then
+			error("not func")
+		end
         if not selfa.att[name] then
             selfa.att[name] = {}
         end
@@ -42,6 +45,9 @@ function _M.new(soc)
         local info = selfa.queue[#selfa.queue]
         selfa.queue[#selfa.queue] = nil
         local funcs = selfa.att[info.name]
+		if not funcs then
+            return false, "Attempt to call [" .. tostring(info.name) .. "] a empty callback"
+		end
         local args = info.args
         for i, func in ipairs(funcs) do
             local nfunc = func or f

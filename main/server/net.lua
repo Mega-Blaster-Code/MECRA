@@ -67,7 +67,13 @@ function _M.new(ip, port, name, password)
 
     self:setChannels()
 
+	self._opened = false
+
     return self
+end
+
+function server:open(to)
+	self._opened = true
 end
 
 function server:getConnectionCount()
@@ -168,6 +174,11 @@ function server:packStorage()
 end
 
 function server:newClient(peer)
+	if not self._opened then
+		peer:disconnect_now(errorHandler.new("SERVICE_UNAVAILABLE").code)
+		return nil
+	end
+
     local conn = connection.new(peer)
     local ip, port, _ = conn:getIpPort()
 
@@ -205,6 +216,11 @@ end
 -- internal use only
 function server:_send(client, _id, data)
     local payloadInfo = router.getRouterInfo(self, _id)
+
+	if not payloadInfo then
+
+		return false, "no payload info"
+	end
 
     local mcha = mchannel.getMcha(self, payloadInfo.channel)
 
@@ -244,7 +260,7 @@ function server:update(dt)
     end
     if self.manager:hadError() then
         while self.manager:hadError() do
-            print("ERROR SERVICE", inspect(self.manager:popError()))
+            print("ERROR SERVICE", self.manager:popError().msg)
         end
     end
 end

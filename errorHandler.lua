@@ -20,7 +20,7 @@ local types = {
     INVALID_HANDSHAKE = {504, ERROR}, -- handshake has unknown or garbage data
 
     INTERNAL_SERVER_ERROR = {510, ERROR}, -- server encountered an undocumented error
-    SERVICE_UNAVAILABLE = {511, ERROR}, -- server has the ready flag set to 'false'
+    SERVICE_UNAVAILABLE = {511, ERROR}, -- server has the open flag set to 'false'
 
     HOST_OK = {520, LOG}, -- both side agree with the disconnect
     HOST_FAIL = {521, LOG}, -- one side disconnect early for unknow reason

@@ -3,9 +3,14 @@
 -- MECRA
 -- init.lua
 -- by: MB 2026
+
 math.randomseed(os.time())
 
 local path = ...
+
+if not love then
+	path = path:sub(1, #".init")
+end
 
 local _M = {
     _VERSION = "0.5",
@@ -99,7 +104,7 @@ _M._cur_path = path .. ".services"
 _M._cur_path = path .. ".main"
 
 _M.main = {}
-_M.main.client = require(_M._cur_path .. ".client")
-_M.main.server = require(_M._cur_path .. ".server")
+_M.main.client = require(_M._cur_path .. ".client.net")
+_M.main.server = require(_M._cur_path .. ".server.net")
 
 return _M
